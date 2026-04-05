@@ -1,0 +1,38 @@
+# ============================================
+# GlycoAntibody Studio - Requirements
+# ============================================
+# Streamlit Cloud 互換版
+# ANARCI / OpenMM / RDKit は conda 環境専用（下部参照）
+
+# ── Core Framework ──────────────────────────
+streamlit>=1.30.0
+
+# ── Data Processing ─────────────────────────
+numpy>=1.24.0
+pandas>=2.0.0
+
+# ── Molecular Biology ──────────────────────
+biopython>=1.81
+
+# ── Visualization ───────────────────────────
+plotly>=5.15.0
+matplotlib>=3.7.0
+py3Dmol>=2.0.0
+stmol>=0.0.9
+
+# ── Report Generation ───────────────────────
+fpdf2>=2.7.0
+xlsxwriter>=3.1.0
+
+# ── HTTP / API ──────────────────────────────
+requests>=2.31.0
+
+# ============================================
+# ローカル環境で追加インストール（conda 推奨）
+# ============================================
+# conda install -c conda-forge rdkit openmm pdbfixer
+# conda install -c bioconda anarci hmmer muscle
+#
+# または pip（ビルド環境が整っている場合のみ）:
+# pip install rdkit meeko
+# pip install anarci @ git+https://github.com/oxpig/ANARCI.git
