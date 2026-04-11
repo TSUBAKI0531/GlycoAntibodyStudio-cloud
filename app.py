@@ -163,7 +163,7 @@ with st.sidebar:
     if st.button(
         "🚀 Start Batch Processing",
         disabled=not can_start,
-        use_container_width=True,
+        width="stretch",
         type="primary",
     ):
         # 入力バリデーション
@@ -242,7 +242,7 @@ with tab_analytics:
                 yaxis_title="Hydrophobicity (lower = better)",
                 template="plotly_white",
             )
-            st.plotly_chart(fig, use_container_width=True)
+            st.plotly_chart(fig, width="stretch")
 
         with col_table:
             st.subheader("Ranking Table")
@@ -259,7 +259,7 @@ with tab_analytics:
                     lambda v: "background-color: #e6f3ff" if v else "",
                     subset=["is_pareto"],
                 ),
-                use_container_width=True,
+                width="stretch",
             )
 
         # Summary metrics
@@ -340,7 +340,7 @@ with tab_report:
                 st.markdown("### Pareto Optimal Candidates")
                 st.dataframe(
                     pareto_df[["candidate_id", "cdr3_seq", "calibrated_score", "hydrophobicity", "h_bonds"]],
-                    use_container_width=True,
+                    width="stretch",
                 )
 
         with col_download:
@@ -353,7 +353,7 @@ with tab_report:
                 data=csv_data,
                 file_name="glycoantibody_results.csv",
                 mime="text/csv",
-                use_container_width=True,
+                width="stretch",
             )
 
             # PDF Report
@@ -365,7 +365,7 @@ with tab_report:
                     data=pdf_bytes,
                     file_name="glycoantibody_report.pdf",
                     mime="application/pdf",
-                    use_container_width=True,
+                    width="stretch",
                 )
             except Exception as e:
                 st.warning(f"PDF生成エラー: {e}")

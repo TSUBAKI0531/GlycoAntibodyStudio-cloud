@@ -103,7 +103,7 @@ def _render_with_py3dmol_html(
 
     # HTML文字列として取得し、components.htmlで表示
     html = view._make_html()
-    st.components.v1.html(html, height=height + 20, width=width + 20)
+    st.html(html, height=height + 20, width=width + 20)
 
 
 def _render_pdb_text(pdb_string: str, candidate_id: str) -> None:
@@ -161,7 +161,7 @@ def _render_template_structure() -> None:
             showmol(view, height=400, width=600)
         except ImportError:
             html = view._make_html()
-            st.components.v1.html(html, height=420, width=620)
+            st.html(html, height=420, width=620)
     except ImportError:
         st.caption(
             "py3Dmol がインストールされていません。\n"
@@ -281,7 +281,7 @@ def render_contact_map(
             title=f"Contact Map (cutoff: {distance_cutoff} Å)",
         )
         fig.update_layout(height=500, width=500)
-        st.plotly_chart(fig, use_container_width=True)
+        st.plotly_chart(fig, width="stretch")
 
     except Exception as e:
         st.warning(f"コンタクトマップの生成に失敗しました: {e}")
