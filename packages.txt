@@ -1,6 +1,0 @@
-# ============================================
-# Streamlit Cloud - System Packages (apt)
-# ============================================
-# hmmer, muscle は apt では利用不可のため
-# ローカル環境で conda install してください
-# conda install -c bioconda hmmer muscle
