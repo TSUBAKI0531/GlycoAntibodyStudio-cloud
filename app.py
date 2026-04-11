@@ -3,6 +3,7 @@ GlycoAntibody Studio - Main Application
 糖鎖抗原を標的とした抗体設計・シミュレーションプラットフォーム
 """
 
+import logging
 import streamlit as st
 import pandas as pd
 import numpy as np
@@ -13,6 +14,9 @@ from modules.engine import GlycoEngine
 from modules.utils import search_refined_pdb, validate_smiles, parse_candidates_csv
 from modules.reports import generate_pareto_chart, RankingReport
 from modules.visualization import render_3d_structure
+from your_modules import ComplexBuilder, AntibodyGraftingEngine
+
+logger = logging.getLogger(__name__)
 
 # ── Page Configuration ──────────────────────────────────────────────
 st.set_page_config(
@@ -85,6 +89,37 @@ def _run_batch_processing(
 
     progress_bar.empty()
     return pd.DataFrame(results)
+
+
+def _generate_3d_structures(
+    results_df: pd.DataFrame, target_smiles: str
+) -> None:
+    """
+    全候補に対してCDR移植済み3D構造を生成し、session_stateに格納する。
+
+    Parameters
+    ----------
+    results_df : pd.DataFrame
+        解析結果DataFrame
+    target_smiles : str
+        ターゲット糖鎖のSMILES
+    """
+    builder = ComplexBuilder()
+    grafter = AntibodyGraftingEngine()
+
+    for _, row in results_df.iterrows():
+        candidate_id = row["candidate_id"]
+        try:
+            h_cdrs, l_cdrs = grafter.predict_cdrs(target_smiles)
+            graft_result = grafter.graft(h_cdrs, l_cdrs)
+            pdb_str = builder.build_pdb(
+                vh_sequence=graft_result.heavy_chain,
+                ligand_smiles=target_smiles,
+                vl_sequence=graft_result.light_chain,
+            )
+            st.session_state.pdb_structures[candidate_id] = pdb_str
+        except Exception as e:
+            logger.warning("PDB generation failed for %s: %s", candidate_id, e)
 
 
 def _identify_pareto_front(df: pd.DataFrame) -> pd.Series:
@@ -163,7 +198,7 @@ with st.sidebar:
     if st.button(
         "🚀 Start Batch Processing",
         disabled=not can_start,
-        width="stretch",
+        use_container_width=True,
         type="primary",
     ):
         # 入力バリデーション
@@ -195,6 +230,11 @@ if st.session_state.running:
             results_df = _run_batch_processing(target_smiles, candidates_df)
             results_df["is_pareto"] = _identify_pareto_front(results_df)
             st.session_state.results_df = results_df
+
+            # 3D構造の生成（CDR移植 → PDB出力）
+            st.write("Generating 3D structures...")
+            _generate_3d_structures(results_df, target_smiles)
+
             status.update(label="✅ Analysis Complete!", state="complete")
         except Exception as e:
             st.session_state.error_message = str(e)
@@ -242,7 +282,7 @@ with tab_analytics:
                 yaxis_title="Hydrophobicity (lower = better)",
                 template="plotly_white",
             )
-            st.plotly_chart(fig, width="stretch")
+            st.plotly_chart(fig, use_container_width=True)
 
         with col_table:
             st.subheader("Ranking Table")
@@ -259,7 +299,7 @@ with tab_analytics:
                     lambda v: "background-color: #e6f3ff" if v else "",
                     subset=["is_pareto"],
                 ),
-                width="stretch",
+                use_container_width=True,
             )
 
         # Summary metrics
@@ -340,7 +380,7 @@ with tab_report:
                 st.markdown("### Pareto Optimal Candidates")
                 st.dataframe(
                     pareto_df[["candidate_id", "cdr3_seq", "calibrated_score", "hydrophobicity", "h_bonds"]],
-                    width="stretch",
+                    use_container_width=True,
                 )
 
         with col_download:
@@ -353,7 +393,7 @@ with tab_report:
                 data=csv_data,
                 file_name="glycoantibody_results.csv",
                 mime="text/csv",
-                width="stretch",
+                use_container_width=True,
             )
 
             # PDF Report
@@ -365,7 +405,7 @@ with tab_report:
                     data=pdf_bytes,
                     file_name="glycoantibody_report.pdf",
                     mime="application/pdf",
-                    width="stretch",
+                    use_container_width=True,
                 )
             except Exception as e:
                 st.warning(f"PDF生成エラー: {e}")

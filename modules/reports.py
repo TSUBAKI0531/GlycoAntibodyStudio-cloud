@@ -398,7 +398,7 @@ class RankingReport:
             align="C",
         )
 
-        return bytes(pdf.output())
+        return pdf.output()
 
     def _generate_text_report(self) -> str:
         """テキスト形式のフォールバックレポート。"""
