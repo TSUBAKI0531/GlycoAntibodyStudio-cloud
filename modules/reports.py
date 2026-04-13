@@ -3,7 +3,6 @@ GlycoAntibody Studio - Report Generation
 パレート解析チャートおよびPDFレポートの生成
 """
 
-from __future__ import annotations
 
 import io
 import logging

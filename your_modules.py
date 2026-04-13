@@ -3,7 +3,6 @@ GlycoAntibody Studio - Core Modules
 3D構造生成（ComplexBuilder）および CDR移植エンジン（AntibodyGraftingEngine）
 """
 
-from __future__ import annotations
 
 import logging
 from dataclasses import dataclass, field

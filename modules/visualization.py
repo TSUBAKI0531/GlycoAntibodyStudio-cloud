@@ -3,7 +3,6 @@ GlycoAntibody Studio - 3D Visualization
 Py3Dmol / stmol を用いた抗体-糖鎖複合体の3D表示
 """
 
-from __future__ import annotations
 
 import logging
 from typing import Optional
