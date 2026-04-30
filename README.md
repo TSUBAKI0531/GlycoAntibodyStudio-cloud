@@ -1,226 +1,221 @@
-# 🧪 GlycoAntibody Studio
+# GlycoAntibody Studio — Cloud
 
-**糖鎖抗原ターゲット抗体の計算設計プラットフォーム**
+糖鎖抗原ターゲット抗体のCDR自動設計・シミュレーション解析を、インストール不要でブラウザから実行できるStreamlit Cloud対応軽量版。
 
-癌関連糖鎖抗原（TACA）などの糖鎖を標的とした抗体を自動設計・シミュレーションするための統合計算ツールです。トラスツズマブ（Trastuzumab）の安定したフレームワークを基盤とし、CDR移植からドッキング、多目的最適化による候補選択までを一気通貫で実行します。
+> **クラウド実行版（軽量版）** — ブラウザだけで動作するデモ・プレゼンテーション向け版です。
+> stmol / AutoDock Vina / OpenMM などStreamlit Cloud非対応の重量ライブラリを除去し、シミュレーションモードで全パイプラインを再現しています。
+> ローカル実行フル版（実ドッキング計算対応）は [GlycoAntibodyStudio](https://github.com/TSUBAKI0531/GlycoAntibodyStudio) を参照してください。
 
 ---
 
-## 🚀 Quick Start
+## 解決した課題
+
+癌関連糖鎖抗原（TACA）を標的とした抗体の計算設計は、CDR移植・構造最適化・ドッキング・候補選定を別々のツールで行う必要があった。本ツールは糖鎖のSMILESとCDR3候補リスト（CSV）を入力するだけで全工程をStreamlit UIで完結させる。さらにcloud版では**糖鎖特徴量からCDR3候補を自動生成する**パイプラインを追加し、CSVを用意せずともデモが実行できる。Streamlit Cloud上で動作するため、ウェットラボ研究者がローカル環境を用意せずにプレゼンテーションや初期スクリーニングに利用できる。
+
+---
+
+## 主要機能
+
+> **注:** このcloud版はシミュレーションモードのみで動作します。実際のドッキング計算（AutoDock Vina）・構造最適化（OpenMM）は実行されません。
+
+- **CDR3 Auto Generation** — 糖鎖のSMILES / GlyTouCan ID / IUPAC-condensedを入力するだけでモチーフベース・ルールベース・変異導入の3アプローチでCDR3候補を自動生成。
+- **CDR3 Candidate Filtering** — 疎水性（GRAVY）・配列長・Liabilityモチーフ（脱アミド化・酸化感受性配列）によるフィルタリング。
+- **Simulation Docking** — AutoDock Vina の代替として、芳香族・荷電アミノ酸の組成・CDR3長をバイアス項とした物理化学的シミュレーションスコアを返す（シード固定で再現性あり）。
+- **Pareto Analysis** — 結合親和性（calibrated score）× 疎水性のトレードオフを多目的最適化で可視化。パレート最適候補を星マークでハイライト。
+- **3D Viewer** — py3Dmol HTML埋め込みによるCDRループ構造の確認（stmol不使用）。
+- **PDF / CSV Report** — サマリー・パレート図・ランキング表を含む自動レポートのダウンロード。
+
+---
+
+## 技術スタック
+
+| カテゴリ | 使用技術 |
+|---|---|
+| 分子モデリング | BioPython（配列解析・疎水性/等電点計算）、シミュレーションスコアエンジン（RDKit不要） |
+| 抗体工学 | ANARCI（IMGT番号付け、未インストール時は位置ベースフォールバック） |
+| 可視化 | Plotly（パレート図）、py3Dmol HTML埋め込み（3D分子ビューア）、Matplotlib（PDF用チャート） |
+| レポート出力 | fpdf2（PDFレポート、テキストフォールバックあり）、xlsxwriter（Excelエクスポート） |
+| UI / データ | Streamlit（session_state管理・プログレスバー・タブレイアウト）、pandas / numpy |
+| インフラ | **Streamlit Cloud 対応**（pip install のみ、conda / conda-forge 不要） |
+
+---
+
+## アーキテクチャ
+
+```mermaid
+graph TB
+    subgraph UI["app.py — Streamlit UI"]
+        SB[サイドバー<br/>糖鎖入力 / CDR3自動生成 or CSV]
+        TAB1[📊 Analytics<br/>Pareto Analysis]
+        TAB2[🧬 3D Viewer<br/>py3Dmol HTML埋め込み]
+        TAB3[🧪 CDR3 Generation<br/>生成詳細ログ]
+        TAB4[📑 Report<br/>CSV / PDF Export]
+    end
+
+    subgraph Core["modules/ — 解析エンジン"]
+        GI["glycan_input.py<br/>糖鎖入力パーサー<br/>SMILES/GlyTouCan/IUPAC<br/>TACAモチーフ検出"]
+        GEN["cdr3_generator.py<br/>CDR3CandidateGenerator<br/>モチーフ / ルール / 変異ベース"]
+        FLT["candidate_filter.py<br/>CDR3CandidateFilter<br/>疎水性・Liability フィルタ"]
+        ENG["engine.py<br/>GlycoEngine<br/>シミュレーションパイプライン<br/>EngineConfig"]
+        RPT["reports.py<br/>RankingReport<br/>Pareto Chart / PDF"]
+        VIS["visualization.py<br/>render_3d_structure()<br/>py3Dmol HTML埋め込み"]
+        UTL["utils.py<br/>SMILES検証 / CDR注釈<br/>配列解析"]
+        YM["your_modules.py<br/>ComplexBuilder（α-helix近似PDB）<br/>AntibodyGraftingEngine"]
+    end
+
+    SB --> GI
+    GI --> GEN
+    GEN --> FLT
+    FLT --> ENG
+    SB --> ENG
+    TAB1 --> RPT
+    TAB2 --> VIS
+    TAB3 --> GEN
+    TAB4 --> RPT
+    ENG --> UTL
+    ENG --> YM
+
+    style UI fill:#E8F4FD,stroke:#2196F3
+    style Core fill:#FFF3E0,stroke:#FF9800
+```
+
+### パイプラインフロー
+
+```
+【Auto Generateモード】
+入力: 糖鎖 SMILES / GlyTouCan ID / IUPAC-condensed
+  │
+  ├─ Step 0: Glycan Feature Extraction ─ モノサッカライド組成・TACAモチーフ検出
+  ├─ Step 1: CDR3 Generation ──────────── モチーフ/ルール/変異ベースで候補生成
+  ├─ Step 2: Filtering ────────────────── 疎水性・Liabilityモチーフでフィルタ
+  └─ Step 3–4: Simulation Pipeline ────── 下記 CSV モードと共通
+  │
+【CSVモード（従来フロー）】
+入力: 糖鎖 SMILES + CDR3 候補リスト (CSV)
+  │
+  ├─ Step 1: CDR Grafting ──── トラスツズマブVH IMGT位置へのCDR3置換
+  ├─ Step 2: Placeholder PDB ─ α-helix近似座標によるPDB生成
+  ├─ Step 3: Simulation Score ─ 芳香族・荷電残基組成バイアス付きスコア
+  └─ Step 4: Pareto Analysis ── calibrated score × 疎水性のトレードオフ
+  │
+出力: パレート最適候補 + 3D構造 + PDF レポート
+```
+
+### ファイル別役割
+
+| ファイル | 役割 |
+|---|---|
+| `app.py` | UI・session_state管理・2入力モード・4タブレイアウト・Paretoフロント計算 |
+| `modules/glycan_input.py` | 入力パース（SMILES/GlyTouCan/IUPAC）・`GlycanFeatures` dataclass・TACAモチーフ検出 |
+| `modules/cdr3_generator.py` | `CDR3CandidateGenerator`・`CDR3Candidate`・`GeneratorConfig` |
+| `modules/candidate_filter.py` | `CDR3CandidateFilter`・疎水性/Liability/長さフィルタ・`FilterConfig` |
+| `modules/engine.py` | `GlycoEngine`（シミュレーション専用）・`EngineConfig`・`DockingResult`・`PipelineResult` |
+| `modules/utils.py` | SMILES検証・CDR注釈（ANARCIフォールバック）・配列解析 |
+| `modules/reports.py` | `RankingReport`（fpdf2 PDF→テキストフォールバック）・Paretoチャート |
+| `modules/visualization.py` | `render_3d_structure()`（py3Dmol HTML埋め込み→プレースホルダー） |
+| `your_modules.py` | `ComplexBuilder`（α-helix近似PDB）・`AntibodyGraftingEngine`・`CDRSet`・`GraftResult` |
+
+---
+
+## 使用方法
+
+### Streamlit Cloudで実行
+
+[こちらのリンクからブラウザで直接アクセスできます](https://glycoantibodystudio-cloud-mndqb3radukjr85wycyand.streamlit.app/)。インストール不要。
+
+### ローカルで実行
 
 ```bash
 # 1. リポジトリのクローン
-git clone https://github.com/TSUBAKI0531/GlycoAntibodyStudio.git
-cd GlycoAntibodyStudio
+git clone https://github.com/TSUBAKI0531/GlycoAntibodyStudio-cloud.git
+cd GlycoAntibodyStudio-cloud
 
-# 2. 依存ライブラリのインストール
+# 2. 依存ライブラリのインストール（pip のみ、conda 不要）
 pip install -r requirements.txt
-conda install -c conda-forge openmm pdbfixer   # 構造最適化（任意）
-conda install -c bioconda anarci               # 抗体ナンバリング（任意）
 
 # 3. アプリの起動
 streamlit run app.py
 ```
 
-サイドバーに糖鎖の SMILES を入力し、`sample_candidates.csv` をアップロードすれば解析を開始できます。
+### デモ実行（2種類のモード）
+
+**Auto Generateモード（CDR3自動生成）**
+1. サイドバーで `🤖 Auto Generate CDR3` を選択
+2. **Target Glycan** に糖鎖 SMILES / GlyTouCan ID / IUPAC-condensed を入力
+   - 例（Tn抗原）: `OC[C@H]1OC(O)[C@@H](O)[C@@H](NC(C)=O)[C@@H]1O`
+   - 例（GlyTouCan ID）: `G00051MO`
+3. **Start Analysis** をクリック → 候補が自動生成されて解析が実行される
+
+**CSVモード**
+1. サイドバーで `📄 Upload CSV` を選択
+2. 糖鎖 SMILES を入力
+3. `cdr3_seq` 列を持つCSVをアップロード（付属の `sample_candidates.csv` で試せる）
+4. **Start Analysis** をクリック
+
+### 結果の確認
+
+- **Analytics** タブ — Pareto図とランキングテーブル
+- **3D Viewer** タブ — 個別候補の構造確認
+- **CDR3 Generation** タブ — 自動生成モード時の生成ログ・フィルタ結果
+- **Report** タブ — CSV / PDFレポートのダウンロード
 
 ---
 
-## 🏗 Architecture
+## 設計上の工夫
 
-```mermaid
-graph TB
-    subgraph UI["app.py — Streamlit UI"]
-        TAB1[📊 Analytics<br/>Pareto Analysis]
-        TAB2[🧬 3D Viewer<br/>py3Dmol / stmol]
-        TAB3[📑 Report<br/>CSV / PDF Export]
-    end
+**stmol除去とpy3Dmol HTML埋め込みへの置き換え**
+Streamlit CloudはstmolパッケージのWebGL依存をサポートしないため、3D表示を`st.components.v1.html()`を用いたpy3Dmol HTML埋め込みに切り替えた。クラウド制約への対応として、インタラクティブ性を維持しながら依存を削減している。
 
-    subgraph Engine["modules/"]
-        ENG[engine.py<br/>GlycoEngine<br/>4-Step Pipeline]
-        UTL[utils.py<br/>Validation / CDR Annotation<br/>Conformer Generation]
-        YM[your_modules.py<br/>ComplexBuilder<br/>AntibodyGraftingEngine]
-        RPT[reports.py<br/>Pareto Chart<br/>PDF Report]
-        VIS[visualization.py<br/>3D Rendering<br/>Contact Map]
-    end
+**AutoDock Vina除去とシミュレーションモード採用**
+AutoDock Vinaはバイナリ実行ファイルのインストールを必要とするため、Streamlit Cloudでは使用できない。そのため`GlycoEngine._simulate_docking()`が芳香族・荷電アミノ酸の組成とCDR3長をバイアス項とした物理化学的シミュレーションスコアを返す。`random_seed`固定により再現性を担保しており、デモ・プレゼンテーション用途に適している。
 
-    subgraph External["External Tools"]
-        RDKIT[RDKit<br/>ETKDG Conformers]
-        VINA[AutoDock Vina<br/>Docking]
-        OMM[OpenMM<br/>Energy Minimization]
-        ANARCI[ANARCI<br/>CDR Numbering]
-    end
+**OpenMM除去とプレースホルダーPDB**
+OpenMM / PDBFixerはcondaでのインストールを必要とするため除去。`ComplexBuilder`がα-helix近似座標によるプレースホルダーPDBを生成し、3Dビューアの動作確認を可能にしている。
 
-    UI --> ENG
-    UI --> YM
-    UI --> RPT
-    UI --> VIS
-    ENG --> UTL
-    ENG --> RDKIT
-    ENG --> VINA
-    ENG --> OMM
-    UTL --> ANARCI
-    UTL --> RDKIT
-
-    style UI fill:#E8F4FD,stroke:#2196F3
-    style Engine fill:#FFF3E0,stroke:#FF9800
-    style External fill:#F3E5F5,stroke:#9C27B0
-```
-
-### パイプライン概要
+**段階的フォールバック（Cloud制約への適応）**
+重量依存ライブラリの欠如をすべて`try/except ImportError`で吸収するフォールバック設計はフル版から継承しつつ、cloud版では「フォールバック先が常用パス」となるよう設計している。
 
 ```
-入力: 糖鎖 SMILES + CDR3 候補リスト (CSV)
-  │
-  ├─ Step 1: CDR Grafting ─── IMGT/Chothia/Kabat 対応、indels 処理
-  ├─ Step 2: Structure Opt ── OpenMM AMBER14 力場エネルギー最小化
-  ├─ Step 3: Docking ──────── 保存水 + 糖鎖アンサンブル × AutoDock Vina
-  └─ Step 4: Scoring ──────── H結合重み付け + 脱水和コスト補正
-  │
-出力: パレート最適候補 + 3D構造 + PDF レポート
+3D表示:    stmol → py3Dmol HTML埋め込み（cloud版の常用パス） → テキスト
+構造構築:  OpenMM + PDBFixer → α-helix近似PDB（cloud版の常用パス）
+ドッキング: AutoDock Vina → シミュレーションスコア（cloud版の常用パス）
+CDR注釈:   ANARCI → 位置ベースフォールバック（cloud版の常用パス）
 ```
 
----
-
-## 📂 Project Structure
-
-```
-GlycoAntibodyStudio/
-├── app.py                  # Streamlit メインアプリ（371行）
-├── your_modules.py         # 3D構造生成 & CDR移植エンジン（406行）
-├── modules/
-│   ├── __init__.py
-│   ├── engine.py           # 計算パイプライン本体（434行）
-│   ├── utils.py            # バリデーション・配列解析・PDB取得（387行）
-│   ├── reports.py          # パレート図・PDFレポート生成（432行）
-│   └── visualization.py    # 3D分子ビューア・コンタクトマップ（287行）
-├── requirements.txt
-├── packages.txt            # conda 用システムパッケージ
-├── sample_candidates.csv   # テスト用 CDR3 候補 10 配列
-├── .gitignore
-└── LICENSE
-```
+**純粋解析エンジンの分離**
+`GlycoEngine`はStreamlitを一切importしないため、CLI実行やユニットテストが可能な構造を維持している。
 
 ---
 
-## 🔬 科学的背景
+## 2系統管理について（フル版 vs クラウド版）
 
-### なぜ糖鎖抗体の設計は難しいのか
+本リポジトリはStreamlit Cloud対応の軽量版です。stmol・AutoDock Vina・OpenMM などStreamlit Cloud非対応の重量ライブラリを除去し、cloud版独自のCDR3自動生成パイプラインを追加しています。
 
-糖鎖はタンパク質と異なり、高度な柔軟性（Conformational Flexibility）と複雑な水和シェルを持ちます。そのため抗体による特異的認識の難易度が高く、従来の単一構造ベースのドッキングでは不十分です。
-
-本アプリでは、以下の3つの科学的アプローチでこの課題に対処しています。
-
-### 1. 糖鎖コンフォメーション多様性（Ensemble Approach）
-
-糖鎖は溶液中で複数の立体配座を取り得ます。RDKit の ETKDG v3 法により糖鎖アンサンブル（デフォルト20コンフォーマー）を生成し、多様な配座に対してドッキングを行うことで、真の結合ポーズの捕捉率を向上させています。
-
-### 2. 保存水（Conserved Waters）による架橋作用
-
-糖鎖表面は水酸基（-OH）が豊富であり、抗体との結合界面には水分子が介在します。高分解能PDB構造から同定された保存水を受容体の一部として保持したままドッキングを行い、水分子を介した水素結合ネットワークを考慮しています。
-
-### 3. スコアリング補正（Scoring Calibration）
-
-AutoDock Vina のスコアを以下の2点で補正しています：
-- **H結合の重み付け強化**：糖鎖結合において支配的な水素結合の寄与を増幅
-- **脱水和コストの再評価**：水溶液中からポケットへ移動する際のエネルギーペナルティを物理化学的パラメータに基づいて補正
+| | [GlycoAntibodyStudio](https://github.com/TSUBAKI0531/GlycoAntibodyStudio)（フル版） | このリポジトリ（クラウド版） |
+|---|---|---|
+| 実行環境 | ローカル / WSL | Streamlit Cloud / ローカル |
+| ドッキング | AutoDock Vina（実計算）/ シミュレーション | シミュレーションのみ |
+| 3D表示 | stmol（インタラクティブ） | py3Dmol HTML埋め込み |
+| 構造最適化 | OpenMM AMBER14 | プレースホルダー |
+| CDR3生成 | CSVアップロードのみ | Auto Generate + CSVアップロード |
+| 用途 | 研究・本番解析 | デモ・プレゼンテーション・初期スクリーニング |
 
 ---
 
-## ✨ 主な機能
+## 今後の拡張可能性
 
-| 機能 | 説明 | 関連モジュール |
-|------|------|---------------|
-| **CDR Grafting** | IMGT番号付けに基づくCDR移植。ループ長変化（indels）対応 | `engine.py`, `your_modules.py` |
-| **Structural Optimization** | OpenMM AMBER14力場によるエネルギー最小化 | `engine.py` |
-| **Hydrated Ensemble Docking** | 保存水 + 糖鎖アンサンブル × AutoDock Vina | `engine.py` |
-| **Pareto Analysis** | 結合親和性 vs. 疎水性のトレードオフ可視化 | `app.py`, `reports.py` |
-| **3D Viewer** | CDR領域ハイライト付きインタラクティブ分子ビューア | `visualization.py` |
-| **PDF Report** | サマリー・パレート図・ランキング表を含む自動レポート | `reports.py` |
+- **深層学習CDR生成の統合** — AbLang / IgFold を `CDR3CandidateGenerator` のバックエンドとして接続し、モチーフベース生成から機械学習ベース予測へ移行（インタフェースは設計済み）
+- **GlyTouCan API連携** — GlyTouCan IDからSMILESをリアルタイム取得する機能の追加
+- **より高精度なシミュレーションスコア** — 候補絞り込み後にフル版へのエスカレーション（クラウド→ローカルの2段階スクリーニングワークフロー）
 
 ---
 
-## 🛠 設計方針
+## ライセンス
 
-### 段階的フォールバック（Graceful Degradation）
-
-ウェットラボの研究者が使うことを想定し、重い依存ライブラリが未インストールでもアプリが起動・動作するよう設計しています。
-
-```
-3D表示:    stmol → py3Dmol HTML埋め込み → テキスト表示
-構造構築:  OpenMM + PDBFixer → プレースホルダーPDB生成
-ドッキング: AutoDock Vina → 物理化学的シミュレーションスコア
-CDR注釈:   ANARCI → 位置ベースフォールバック
-SMILES検証: RDKit Mol変換 → 正規表現ベース検証
-```
-
-### モジュール分離
-
-| レイヤー | 責務 |
-|----------|------|
-| `app.py` | UI・ユーザーインタラクション |
-| `engine.py` | 計算パイプラインのオーケストレーション |
-| `utils.py` | 入力バリデーション・共通ユーティリティ |
-| `reports.py` | 出力・レポート生成 |
-| `visualization.py` | 3D描画・チャート表示 |
-
-### 型安全性
-
-CDR配列やドッキング結果を `@dataclass` で定義し、リスト操作による順序取り違えを構造的に防止しています。
+MIT License
 
 ---
 
-## 📈 ワークフロー
+## Author
 
-```
-1. Input    糖鎖 SMILES とCDR3候補リスト（CSV）をサイドバーから入力
-            ↓
-2. Analysis CDR移植 → 構造最適化 → ドッキング → スコア補正をバッチ処理
-            ↓
-3. Selection パレート図でAffinity × Hydrophobicityのバランスを評価
-            ↓
-4. Export    3D構造の確認、CSV / PDFレポートのダウンロード
-```
-
----
-
-## ⚠️ Limitations
-
-- **ドッキングスコアの精度**：AutoDock Vina はエントロピー項を明示的に含まず、溶媒効果も近似的です。本ツールのスコアは相対比較には有用ですが、絶対的な結合自由エネルギーの予測には限界があります。
-- **構造モデリング**：CDR3ループのde novoモデリングは未実装です。現在はトラスツズマブの結晶構造をテンプレートとした相同モデリングに依存しています。
-- **CDR予測**：現時点ではテンプレートベースの予測であり、配列-構造相関に基づく機械学習モデルは統合されていません。
-- **実験的検証**：計算による予測結果はin vitroでの検証（SPR、ELISA等）が必須です。
-
----
-
-## 📅 Roadmap
-
-- [ ] 深層学習によるCDR配列自動生成エンジンの統合（AbLang / IgFold）
-- [ ] 分子動力学シミュレーションによる結合自由エネルギーの精密評価（TI / FEP法）
-- [ ] ESMFold / AlphaFold2 を用いたCDR3ループの de novo 構造予測
-- [ ] Streamlit Cloud へのデプロイ対応
-- [ ] Docker / Singularity コンテナの提供
-
----
-
-## 📚 References
-
-- Carter P, et al. (1992) Humanization of an anti-p185HER2 antibody for human cancer therapy. *PNAS* 89:4285-4289
-- Lefranc MP, et al. (2003) IMGT unique numbering for immunoglobulin and T cell receptor variable domains. *Dev Comp Immunol* 27:55-77
-- Trott O, Olson AJ (2010) AutoDock Vina: Improving the speed and accuracy of docking. *J Comput Chem* 31:455-461
-- Riniker S, Landrum GA (2015) Better informed distance geometry: Using what we know to improve conformation generation. *J Chem Inf Model* 55:2562-2574
-
----
-
-## 📝 License
-
-This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.
-
----
-
-## 👤 Author
-
-**Masaki Sukeda (助田 将樹)**
-- Ph.D. in Agriculture
-- Research Scientist — Antibody Drug Development
-- GitHub: [@TSUBAKI0531](https://github.com/TSUBAKI0531)
+GitHub: [@TSUBAKI0531](https://github.com/TSUBAKI0531)
